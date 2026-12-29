@@ -1,0 +1,30 @@
+# Android & Gradle
+.gradle/
+.kotlin/
+.idea/
+local.properties
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing keys & secrets
+*.jks
+*.keystore
+*.p12
+*.pem
+签名密钥/
+
+# Desktop runtime data, exports & binaries
+desktop/data/
+desktop/exports/
+desktop/*.exe
+desktop/*.pdb
+数据/
+
+# Python & OS
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

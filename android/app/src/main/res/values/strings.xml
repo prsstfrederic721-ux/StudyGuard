@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">学习监督</string>
+    <string name="accessibility_label">学习监督 · 时洄守护</string>
+    <string name="accessibility_desc">用于轻量监测前台应用使用时长、识别抖音底部文案以区分学习与娱乐视频，以及在超时后自动返回桌面。仅在本地处理，不收集聊天隐私。</string>
+</resources>
