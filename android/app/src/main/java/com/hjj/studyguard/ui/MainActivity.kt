@@ -849,9 +849,11 @@ class MainActivity : Activity() {
         // 4. ntfy 远程上报（兼容原电脑 sync_reports.py）
         val ntfyCard = makeCard(LinearLayout.VERTICAL, topDp = 12)
         ntfyCard.addView(label("电脑端同步上报（兼容原 sync_reports.py）", 14.5f, textPrimary, bold = true))
+        ntfyCard.addView(label("可选：开启并保存后，警告或强退会发送应用名、时间、事件类型和近期累计使用时长至 ntfy.sh。公开主题可能被他人读写，请勿使用共享或示例主题。", 12f, textSecondary))
         val swNtfy = makeSwitchRow(ntfyCard, "触发警告/强退时自动推送到 ntfy", cfg.ntfyEnabled)
         val edTopic = EditText(this).apply {
             setText(cfg.ntfyTopic)
+            hint = "自定义 Topic（字母、数字、-、_）"
             setTextColor(textPrimary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -866,18 +868,29 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, 0)
         }
         ntfyBtns.addView(actionSmallBtn("保存上报配置", bgCardAlt) {
-            runtime.reloadSettings(
-                runtime.settings.copy(
-                    ntfyEnabled = swNtfy.isChecked,
-                    ntfyTopic = edTopic.text.toString().trim().ifEmpty { GuardSettings.DEFAULT_NTFY_TOPIC }
+            val topic = edTopic.text.toString().trim()
+            if (swNtfy.isChecked && !GuardSettings.isValidNtfyTopic(topic)) {
+                edTopic.error = "请填写有效的自定义主题（1–64 位字母、数字、-、_）"
+            } else {
+                runtime.reloadSettings(
+                    runtime.settings.copy(
+                        ntfyEnabled = swNtfy.isChecked,
+                        ntfyTopic = topic.takeIf { GuardSettings.isValidNtfyTopic(it) }.orEmpty()
+                    )
                 )
-            )
-            Toast.makeText(this, "上报配置已保存", Toast.LENGTH_SHORT).show()
+                edTopic.setText(runtime.settings.ntfyTopic)
+                Toast.makeText(this, "上报配置已保存", Toast.LENGTH_SHORT).show()
+            }
         })
         ntfyBtns.addView(actionSmallBtn("测试上报", accentCrimson) {
-            val topic = edTopic.text.toString().trim().ifEmpty { GuardSettings.DEFAULT_NTFY_TOPIC }
-            NtfyReporter.reportAsync(true, topic, "TEST", "StudyGuard v${BuildConfig.VERSION_NAME} 手动测试上报正常") { ok, msg ->
-                runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+            val topic = edTopic.text.toString().trim()
+            val saved = runtime.settings
+            if (!swNtfy.isChecked || !saved.ntfyEnabled || topic != saved.ntfyTopic || !GuardSettings.isValidNtfyTopic(topic)) {
+                Toast.makeText(this, "请先填写有效主题、开启上报并保存配置", Toast.LENGTH_SHORT).show()
+            } else {
+                NtfyReporter.reportAsync(saved.ntfyEnabled, saved.ntfyTopic, "TEST", "StudyGuard v${BuildConfig.VERSION_NAME} 手动测试上报正常") { _, msg ->
+                    runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+                }
             }
         }.apply { (layoutParams as? LinearLayout.LayoutParams)?.let { it.marginStart = dp(8) } })
         ntfyCard.addView(ntfyBtns)

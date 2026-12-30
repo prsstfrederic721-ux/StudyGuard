@@ -23,8 +23,8 @@ object NtfyReporter {
         body: String,
         onResult: ((Boolean, String) -> Unit)? = null
     ) {
-        if (!enabled || topic.isBlank()) {
-            onResult?.invoke(false, "上报已关闭或 Topic 为空")
+        if (!GuardSettings.canReportNtfy(enabled, topic)) {
+            onResult?.invoke(false, "上报已关闭或 Topic 无效（请输入自定义主题）")
             return
         }
         executor.execute {
@@ -32,7 +32,7 @@ object NtfyReporter {
             val payload = "[$ts][$eventTag] $body"
             var conn: HttpURLConnection? = null
             try {
-                val url = URL("https://ntfy.sh/$topic")
+                val url = URL("https://ntfy.sh/${topic.trim()}")
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 6000

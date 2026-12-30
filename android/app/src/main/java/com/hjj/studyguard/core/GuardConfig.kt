@@ -23,12 +23,22 @@ data class GuardSettings(
     val monitoredPackages: Set<String> = DEFAULT_MONITORED_PACKAGES,
     val studyKeywords: List<String> = DEFAULT_STUDY_KEYWORDS,
     val ntfyEnabled: Boolean = false,
-    val ntfyTopic: String = DEFAULT_NTFY_TOPIC,
+    val ntfyTopic: String = "",
     val sleepTargetHour: Int = 1,
     val sleepTargetMin: Int = 30
 ) {
     companion object {
         const val DEFAULT_NTFY_TOPIC = "YOUR_NTFY_TOPIC"
+
+        // Topic names are a single URL path segment; reject the legacy example too.
+        private val NTFY_TOPIC_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
+
+        fun isValidNtfyTopic(topic: String): Boolean {
+            val value = topic.trim()
+            return NTFY_TOPIC_PATTERN.matches(value) && !value.equals(DEFAULT_NTFY_TOPIC, ignoreCase = true)
+        }
+
+        fun canReportNtfy(enabled: Boolean, topic: String): Boolean = enabled && isValidNtfyTopic(topic)
 
         val DEFAULT_MONITORED_PACKAGES: Set<String> = linkedSetOf(
             "com.ss.android.ugc.aweme",       // 抖音
@@ -78,6 +88,9 @@ class GuardConfigStore(context: Context) {
             kwRaw.split("|", ",", "，", "\n").map { it.trim() }.filter { it.isNotEmpty() }
         }
 
+        val ntfyTopic = prefs.getString(KEY_NTFY_TOPIC, "")?.trim().orEmpty()
+            .takeIf { GuardSettings.isValidNtfyTopic(it) }.orEmpty()
+
         return GuardSettings(
             freePeriodMinutes = prefs.getInt(KEY_FREE_MIN, 20).coerceIn(1, 120),
             checkWindowMinutes = prefs.getInt(KEY_CHECK_MIN, 5).coerceIn(1, 30),
@@ -94,9 +107,8 @@ class GuardConfigStore(context: Context) {
             floatingPosY = prefs.getInt(KEY_FLOATING_Y, -1),
             monitoredPackages = pkgs,
             studyKeywords = kws,
-            ntfyEnabled = prefs.getBoolean(KEY_NTFY_ENABLED, true),
-            ntfyTopic = prefs.getString(KEY_NTFY_TOPIC, GuardSettings.DEFAULT_NTFY_TOPIC)
-                ?.trim().orEmpty().ifEmpty { GuardSettings.DEFAULT_NTFY_TOPIC },
+            ntfyEnabled = GuardSettings.canReportNtfy(prefs.getBoolean(KEY_NTFY_ENABLED, false), ntfyTopic),
+            ntfyTopic = ntfyTopic,
             sleepTargetHour = prefs.getInt(KEY_SLEEP_HOUR, 1).coerceIn(0, 5),
             sleepTargetMin = prefs.getInt(KEY_SLEEP_MIN, 30).coerceIn(0, 59)
         )
@@ -119,8 +131,8 @@ class GuardConfigStore(context: Context) {
             .putInt(KEY_FLOATING_Y, settings.floatingPosY)
             .putString(KEY_MONITORED_PKGS, settings.monitoredPackages.joinToString(","))
             .putString(KEY_STUDY_KEYWORDS, settings.studyKeywords.joinToString("|"))
-            .putBoolean(KEY_NTFY_ENABLED, settings.ntfyEnabled)
-            .putString(KEY_NTFY_TOPIC, settings.ntfyTopic)
+            .putBoolean(KEY_NTFY_ENABLED, GuardSettings.canReportNtfy(settings.ntfyEnabled, settings.ntfyTopic))
+            .putString(KEY_NTFY_TOPIC, settings.ntfyTopic.trim().takeIf { GuardSettings.isValidNtfyTopic(it) }.orEmpty())
             .putInt(KEY_SLEEP_HOUR, settings.sleepTargetHour)
             .putInt(KEY_SLEEP_MIN, settings.sleepTargetMin)
             .apply()
